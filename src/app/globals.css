@@ -422,9 +422,10 @@ body{caret-color:#f4f3ef;scrollbar-color:#3a3a3a #070707}
 /* Hero — the plate is the first artwork; scrolling walks into it */
 .hero-journey{height:230vh;position:relative}
 .hero{--hp:0;--plate-cover:3;--z:clamp(0,calc(var(--hp) * 1.3),1);position:sticky;top:0;height:100svh;overflow:hidden;background:#000;isolation:isolate}
-.hero-plate{position:absolute;z-index:1;left:50%;top:50%;width:var(--plate-w);height:var(--plate-h);background:linear-gradient(158deg,#4b4b4b,#2c2c2c 38%,#1b1b1b);clip-path:polygon(13% 0,97% 0,100% 2.2%,100% 97.8%,97% 100%,3% 100%,0 97.8%,0 46%,2.6% 44.5%,2.6% 26.5%,0 25%,0 10%);transform:translate(-50%,-50%) scale(calc(1 + (var(--plate-cover) - 1) * var(--z) * var(--z)));will-change:transform}
-.hero-plate-screen{position:absolute;inset:4.6% 5.6% 4.6% 6.2%;border-radius:3.2%/2.4%;background:#000;overflow:hidden}
-.hero-plate-slide{position:absolute;inset:6%;opacity:0;animation:plate-cycle 16s linear infinite paused;animation-delay:calc(var(--i) * 4s - .64s)}
+.hero-plate{position:absolute;z-index:1;left:50%;top:50%;width:var(--plate-w);height:var(--plate-h);transform:translate(-50%,-50%) scale(calc(1 + (var(--plate-cover) - 1) * var(--z) * var(--z)));will-change:transform}
+.hero-plate-screen{position:absolute;left:10.27%;top:11.38%;right:10.02%;bottom:7.52%;border-radius:7%/5.4%;background:#000;overflow:hidden}
+.hero-plate-frame{position:absolute;z-index:1;left:-38.89%;top:-18.53%;width:177.78%;height:135.05%;max-width:none;pointer-events:none;user-select:none;filter:drop-shadow(0 0 24px #ffffff10)}
+.hero-plate-slide{position:absolute;inset:5%;opacity:0;animation:plate-cycle 16s linear infinite paused;animation-delay:calc(var(--i) * 4s - .64s)}
 .hero-plate-image{object-fit:contain}
 .hero-plate-shade{position:absolute;inset:0;z-index:2;background:#000;opacity:clamp(0,calc(var(--hp) * 1.7 - .55),1);pointer-events:none}
 .hero .hero-plate-slide{visibility:hidden}
@@ -569,3 +570,51 @@ body{caret-color:#f4f3ef;scrollbar-color:#3a3a3a #070707}
 .work-index-list{position:relative;z-index:2}
 .work-index-preview{z-index:1}
 .room-number{-webkit-text-stroke-color:#303030}
+
+/* ===== V7 — loader edge light ===== */
+.card-rim{position:fixed;left:0;top:0;width:0;height:0;z-index:17;overflow:visible;pointer-events:none;mix-blend-mode:screen}
+.card-rim path,.card-rim rect{opacity:0}
+.loader.exiting .card-rim{opacity:0;transition:opacity .9s var(--ease)}
+.loader.dismissed .card-rim{display:none}
+
+/* ===== V7 — index menu ===== */
+.header-actions{display:flex;align-items:center;gap:10px}
+.header-replay{color:#bdbdbd;background:none;border:0;padding:10px 6px;transition:color .3s}
+.header-replay:hover{color:#fff}
+.menu-toggle{position:relative;z-index:2;display:inline-flex;align-items:center;gap:12px;padding:10px 14px 10px 16px;border:1px solid #5a5a5a;background:transparent;color:#f4f3ef;transition:background .35s var(--ease),color .35s var(--ease),border-color .35s}
+.menu-toggle:hover,body.menu-open .menu-toggle{background:#f4f3ef;color:#070707;border-color:#f4f3ef}
+.menu-toggle-count{font-variant-numeric:tabular-nums;color:inherit;opacity:.55}
+.site-menu{position:fixed;inset:0;z-index:39;display:grid;grid-template-rows:1fr auto;padding:clamp(96px,13vh,130px) var(--gutter) clamp(22px,4vh,36px);background:#050505;clip-path:inset(0 0 100% 0);visibility:hidden;transition:clip-path .85s var(--ease2),visibility 0s .85s}
+.site-menu.open{clip-path:inset(0 0 0 0);visibility:visible;transition:clip-path .85s var(--ease2),visibility 0s}
+body.menu-open{overflow:hidden}
+body.menu-open .header{background:transparent;border-color:transparent;backdrop-filter:none}
+.site-menu-list{list-style:none;margin:0;padding:0;align-self:center;border-top:1px solid #222}
+.site-menu-list li{border-bottom:1px solid #222;overflow:hidden}
+.site-menu-link{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:baseline;gap:20px;padding:clamp(6px,1.3vh,14px) 0;color:#f4f3ef;transform:translateY(105%);transition:transform .9s var(--ease),color .35s}
+.site-menu.open .site-menu-link{transform:none;transition-delay:calc(.18s + var(--i) * .055s),0s}
+.smi-number{color:#666}
+.smi-name{font-size:clamp(34px,min(6.2vw,9vh),112px);line-height:.98;font-stretch:115%;font-weight:700;letter-spacing:-.045em;transition:transform .55s var(--ease)}
+.smi-note{color:#777;text-align:right}
+.site-menu-link{color:#8c8c8c}.site-menu-link.is-current{color:#f4f3ef}
+.site-menu-list:hover .site-menu-link{color:#3e3e3e}
+.site-menu-list .site-menu-link:hover,.site-menu-list .site-menu-link:focus-visible{color:#f4f3ef}
+.site-menu-link:hover .smi-name,.site-menu-link:focus-visible .smi-name{transform:translateX(1.6vw)}
+.site-menu-link.is-current .smi-number::after{content:" ●";color:#f4f3ef}
+.site-menu-foot{display:flex;justify-content:space-between;gap:20px;color:#6f6f6f;padding-top:16px}
+@media(max-width:700px){.header-replay{display:none}.site-menu-link{grid-template-columns:34px minmax(0,1fr)}.smi-note{display:none}.smi-name{font-size:clamp(30px,10vw,52px)}}
+@media(prefers-reduced-motion:reduce){.site-menu,.site-menu.open{transition:none}.site-menu-link{transform:none;transition:none}}
+
+/* ===== V7 — studio: disciplines fill with light as they cross the reading line ===== */
+@supports (animation-timeline:view()){
+ @media(prefers-reduced-motion:no-preference){
+  .service strong{color:transparent;background:linear-gradient(90deg,#f4f3ef 0 50%,#3a3a3a 50% 100%) 100% 0/200% 100% no-repeat;-webkit-background-clip:text;background-clip:text;animation:service-fill linear both;animation-timeline:view();animation-range:entry 80% cover 48%}
+ }
+}
+@keyframes service-fill{to{background-position:0 0}}
+
+/* ===== V7 — about: the portrait awaits inside the same memory card ===== */
+.portrait{height:auto;aspect-ratio:414/545;width:min(100%,400px);justify-self:center;background:transparent;border:0;overflow:visible}
+.portrait-screen{position:absolute;left:10.27%;top:11.38%;right:10.02%;bottom:7.52%;border-radius:7%/5.4%;background:#060606;overflow:hidden}
+.portrait-screen .portrait-mark{inset:0}
+.portrait-frame{position:absolute;z-index:2;left:-38.89%;top:-18.53%;width:177.78%;height:135.05%;max-width:none;pointer-events:none;user-select:none}
+.portrait-caption{z-index:3;left:14%;bottom:12%}

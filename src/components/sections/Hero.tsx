@@ -18,6 +18,8 @@ export function Hero(){
       </div>
      ))}
      </div>
+     {/* eslint-disable-next-line @next/next/no-img-element */}
+     <img className="hero-plate-frame" src="/brand/loader-card-canva.png" alt="" draggable={false} />
      <span className="hero-plate-shade" />
     </div>
     <div className="hero-star symbol" id="hero-star" aria-hidden="true"><svg viewBox="0 0 303 99"><use href="#as-star" fill="currentColor"></use></svg></div>

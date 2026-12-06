@@ -1,3 +1,4 @@
+import { CardRim } from './CardRim';
 export function Loader() {
   return (
     <div className="loader" id="loader" role="status" aria-live="polite" aria-label="Introducción de AS Design Studio">
@@ -15,6 +16,7 @@ export function Loader() {
         </div>
       </div>
       <img className="card-face" id="card-face" src="/brand/loader-card-canva.png" alt="Tarjeta de memoria original de AS Design Studio" draggable={false}/>
+      <CardRim />
       <div className="flight symbol" id="flight" aria-hidden="true">
         <span className="glow"/>
         <span className="trail"/>

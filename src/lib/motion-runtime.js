@@ -30,6 +30,63 @@ function setStar(x,y,scale=1,opacity=1,trail=0,glow=1){
  flight.style.setProperty('--star-bloom',`${(3+glow*14).toFixed(1)}px`);
 }
 
+// Loader V5 — specular edge lighting that follows the traced card geometry.
+// Light falls off with the star's distance to the frame; when the star crosses the rim two
+// glints run along the real contour and dissipate; after landing the light settles.
+function setupRim(r){
+ const svg=$('#card-rim');
+ const none={update(){}};
+ if(!svg)return none;
+ Object.assign(svg.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+ const q=id=>svg.querySelector(id);
+ const hot=q('#rim-hot'),wash=q('#rim-wash'),core=q('.rim-core'),bloom=q('.rim-bloom'),bevel=q('.rim-bevel'),washP=q('.rim-wash'),glass=q('.rim-glass');
+ const sweeps=[q('#rim-sweep-a'),q('#rim-sweep-b')];
+ const measure=q('#rim-measure');let samples=[];
+ try{const total=measure.getTotalLength();for(let i=0;i<260;i++){const p=measure.getPointAtLength(total*i/260);samples.push({x:p.x,y:p.y,s:i/260*1000})}}catch(e){samples=[]}
+ const nearestS=(u,v)=>{let best=0,bd=Infinity;for(const p of samples){const d=(p.x-u)**2+(p.y-v)**2;if(d<bd){bd=d;best=p.s}}return best};
+ const events=[];let crossed=false,settled=false;
+ [core,bloom,bevel,washP,glass,...sweeps].forEach(el=>el.style.opacity='0');
+ const k=414/r.width;
+ function glint(start,s0,dur,len,travel,amp){events.push({start,s0,dur,len,travel,amp})}
+ function update(pos,t,light){
+  const u=(pos.x-r.left)*k,v=(pos.y-r.top)*k;
+  const dOut=Math.hypot(Math.max(-u,u-414,0),Math.max(-v,v-545,0));
+  const near=Math.exp(-dOut/120);
+  let c,b,w,g,hotR,washR,inner=-1;
+  if(t<INTRO_FLIGHT){
+   const flicker=.93+.07*Math.sin(t*21)*Math.sin(t*6.1);
+   const energy=clamp((light-.5)/.42);
+   c=near*(.5+.5*energy)*flicker;b=c*.8;w=near*.5;g=near*.11;
+   hotR=92+70*(1-near);washR=250;
+   if(!crossed&&dOut<1.5&&samples.length){crossed=true;const s0=nearestS(u,v);glint(t,s0,1.35,170,470,1);}
+  }else{
+   const se=easeInOut(clamp((t-INTRO_FLIGHT)/INTRO_SETTLE));
+   const breathe=1+.05*Math.sin((t-INTRO_FLIGHT)*2.4);
+   c=lerp(.62,.13,se)*breathe;b=lerp(.5,.07,se)*breathe;w=lerp(.4,.12,se);g=lerp(.09,.035,se);
+   hotR=lerp(110,175,se);washR=lerp(250,300,se);inner=lerp(.62,.42,se)*breathe;
+   if(!settled&&samples.length){settled=true;glint(t,nearestS(414,0),1.6,90,1000,.42);}
+  }
+  hot.setAttribute('cx',u.toFixed(1));hot.setAttribute('cy',v.toFixed(1));hot.setAttribute('r',hotR.toFixed(1));
+  wash.setAttribute('cx',u.toFixed(1));wash.setAttribute('cy',v.toFixed(1));wash.setAttribute('r',washR.toFixed(1));
+  core.style.opacity=clamp(c).toFixed(3);bloom.style.opacity=clamp(b).toFixed(3);
+  bevel.style.opacity=clamp(inner>=0?inner:c*.62).toFixed(3);washP.style.opacity=clamp(w).toFixed(3);glass.style.opacity=clamp(g).toFixed(3);
+  // Up to two live glints, each split into the two directions along the contour.
+  const live=events.filter(e=>t-e.start<e.dur);
+  sweeps.forEach((el,i)=>{
+   const e=live[live.length-1];
+   if(!e){el.style.opacity='0';return}
+   const tau=clamp((t-e.start)/e.dur);
+   const len=Math.max(2,e.len*Math.sin(Math.PI*Math.min(1,tau*1.25)));
+   const travel=e.travel*easeOut(tau)*(i?-1:1);
+   const centre=e.s0+travel;
+   el.setAttribute('stroke-dasharray',len.toFixed(1)+' '+(1000-len).toFixed(1));
+   el.setAttribute('stroke-dashoffset',(-(centre-len/2)).toFixed(1));
+   el.style.opacity=(e.amp*Math.pow(1-tau,1.5)*clamp(tau*9)).toFixed(3);
+  });
+ }
+ return {update};
+}
+
 let dismissTimer=0;
 function endIntro(immediate=false){
  introToken++;cancelAnimationFrame(raf);clearTimeout(dismissTimer);introActive=false;
@@ -75,6 +132,7 @@ function startIntro(){
  frame.style.top=`${imageRect.top}px`;
  frame.style.width=`${imageRect.size}px`;
  frame.style.height=`${imageRect.size}px`;
+ const rim=setupRim(r);
  const heroRect=heroStar.getBoundingClientRect();
  const heroDest={x:heroRect.left+heroRect.width*.5,y:heroRect.top+heroRect.height*.5};
  const heroScale=heroRect.width/Math.max(1,flight.offsetWidth);
@@ -136,6 +194,7 @@ function startIntro(){
    light=.10*(1-p);
    if(p>.63)heroStar.classList.add('show');
   }
+  if(t<INTRO_HANDOFF_START+.2)rim.update(pos,t,light);
   setStar(pos.x,pos.y,scale,opacity,trail,light);
   if(t>=INTRO_HANDOFF_START+INTRO_HANDOFF_DURATION){endIntro();return;}
   raf=requestAnimationFrame(animate);
@@ -149,7 +208,7 @@ $('#skip').addEventListener('click',()=>endIntro(true));$('#replay').addEventLis
 const sectionIds=['home','works','index','expertise','about','contact'];
 const sectionLabels={home:'Beyond design',works:'The exhibition',index:'Index',expertise:'Studio',about:'Behind the design',contact:"Let's make it happen"};
 const heroPlate=$('#hero-plate'),manifesto=$('#manifesto'),headerNow=$('#header-now');
-const progressLinks=$$('.progress-rail a');
+const progressLinks=$$('.progress-rail a'),menuLinks=$$('.site-menu-link');
 const roomEls=$$('.room');
 function rectProgress(rect,height){return clamp(-rect.top/Math.max(1,rect.height-height))}
 function sizeHero(){
@@ -182,6 +241,7 @@ function updateScroll(){
  let now=sectionLabels[active];
  if(active==='works'){for(const room of roomEls){if(room.getBoundingClientRect().top<h*.5){const c=room.querySelector('.work-card');now='Sala '+c.dataset.number+' — '+c.dataset.name}}}
  if(now!==lastNow&&headerNow){headerNow.textContent=now;lastNow=now}
+ menuLinks.forEach(link=>link.classList.toggle('is-current',link.dataset.menuTarget===active));
  progressLinks.forEach(link=>{const on=link.dataset.target===active;link.classList.toggle('active',on);link.setAttribute('aria-current',on?'location':'false')});
 }
 function requestScroll(){if(!scrollRaf)scrollRaf=requestAnimationFrame(updateScroll)}
@@ -357,6 +417,25 @@ document.addEventListener('keydown',e=>{
 });
 // Rooms: the explicit call to action opens the same staged case study as the plate.
 document.querySelectorAll('[data-open-project]').forEach(btn=>btn.addEventListener('click',()=>{const i=Number(btn.dataset.openProject);openProject(i,workCards[i])}));
+// Index menu: a full-screen table of contents with its own entrance.
+const menu=$('#site-menu'),menuToggle=$('#menu-toggle');
+function setMenu(open){
+ if(!menu)return;
+ menu.classList.toggle('open',open);menu.setAttribute('aria-hidden',String(!open));
+ menuToggle.setAttribute('aria-expanded',String(open));
+ menuToggle.querySelector('.menu-toggle-label').textContent=open?'Close':'Index';
+ document.body.classList.toggle('menu-open',open);
+ document.querySelector('main').inert=open;rail.inert=open;
+ menuLinks.forEach(a=>a.tabIndex=open?0:-1);
+ if(open)setTimeout(()=>(menuLinks.find(l=>l.classList.contains('is-current'))||menuLinks[0]).focus({preventScroll:true}),reduce?0:320);
+}
+menuToggle?.addEventListener('click',()=>setMenu(!menu.classList.contains('open')));
+menuLinks.forEach(a=>a.addEventListener('click',()=>setMenu(false)));
+document.addEventListener('keydown',e=>{
+ if(!menu?.classList.contains('open'))return;
+ if(e.key==='Escape'){e.preventDefault();setMenu(false);menuToggle.focus();return}
+ if(e.key==='Tab'){const f=[menuToggle,...menuLinks];const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}
+});
 $('#contact-link').addEventListener('click',e=>{if(e.currentTarget.dataset.contactReady!=='true'){e.preventDefault();alert('El correo de AS Design Studio todavía no fue proporcionado. Podrás contactarla desde aquí cuando esté configurado.');}});
 if(reduce){loader.classList.add('dismissed');document.body.classList.remove('is-loading');hero.classList.add('is-visible');heroStar.classList.add('show');header.classList.add('shown');rail.classList.add('shown');}else startIntro();requestScroll();
 }
