@@ -44,8 +44,8 @@ const INTRO_SETTLE=.64;
 const INTRO_TOTAL=INTRO_FLIGHT+INTRO_SETTLE; // 3.20s aprobado
 const INTRO_TYPO_DUR=.34;
 const INTRO_TYPO_GAP=.10;
-const INTRO_HANDOFF_START=4.05;
-const INTRO_HANDOFF_DURATION=.95;
+const INTRO_HANDOFF_START=4.45; // breve contemplación del logo completo
+const INTRO_HANDOFF_DURATION=1.1;
 function startIntro(){
  introToken++;cancelAnimationFrame(raf);clearTimeout(dismissTimer);
  const token=introToken;introActive=true;
@@ -144,106 +144,69 @@ function startIntro(){
 }
 
 $('#skip').addEventListener('click',()=>endIntro(true));$('#replay').addEventListener('click',()=>{if(reduce){scrollTo({top:0,behavior:'instant'});return}startIntro()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&introActive)endIntro(true)});
-const sectionIds=['home','exhibition','works','expertise','about','contact'];
-function sectionProgress(id){const el=document.getElementById(id),r=el.getBoundingClientRect();return clamp(-r.top/Math.max(1,r.height-innerHeight))}
-// Mobile performance: read layouts once, only animate sections near the viewport.
-// The desktop's approved 3D choreography remains unchanged.
-const mobileMotionMedia=window.matchMedia('(max-width:700px)');
-const heroMain=$('#hero-main'),heroLower=$('.hero-lower');
-const corridor=$('#gallery-corridor'),galleryLight=$('.gallery-light');
-const galleryPosters=$$('.gallery-poster'),galleryOverlay=$('.gallery-overlay'),galleryCount=$('#gallery-count');
-const workCardsForScroll=$$('.work-card'),workSceneForScroll=$('#works-scene'),
-      workTrackForScroll=$('#work-track'),workWindowForScroll=$('#work-window');
+// V5 — one continuous narrative. Scroll state is written to CSS custom properties;
+// all transforms live in CSS so the browser can keep them on the compositor.
+const sectionIds=['home','works','index','expertise','about','contact'];
+const sectionLabels={home:'Beyond design',works:'The exhibition',index:'Index',expertise:'Studio',about:'Behind the design',contact:"Let's make it happen"};
+const heroPlate=$('#hero-plate'),manifesto=$('#manifesto'),headerNow=$('#header-now');
 const progressLinks=$$('.progress-rail a');
-function isNearViewport(rect,height){return rect.bottom>-height*.12&&rect.top<height*1.12}
+const roomEls=$$('.room');
 function rectProgress(rect,height){return clamp(-rect.top/Math.max(1,rect.height-height))}
+function sizeHero(){
+ if(!heroPlate)return;
+ const w=heroPlate.offsetWidth,h=heroPlate.offsetHeight;
+ // Scale at which the plate covers the whole viewport: the visitor walks into the work.
+ hero.style.setProperty('--plate-cover',(Math.max(innerWidth/Math.max(1,w),innerHeight/Math.max(1,h))*1.04).toFixed(3));
+}
+sizeHero();
+let lastNow='';
 function updateScroll(){
  scrollRaf=0;
- const h=innerHeight, mobile=mobileMotionMedia.matches;
+ const h=innerHeight;
  const homeRect=document.getElementById('home').getBoundingClientRect();
- const galleryRect=document.getElementById('exhibition').getBoundingClientRect();
- const worksRect=document.getElementById('works').getBoundingClientRect();
- const hp=rectProgress(homeRect,h),ep=rectProgress(galleryRect,h),wp=rectProgress(worksRect,h);
+ if(!reduce&&homeRect.bottom>-h*.1)hero.style.setProperty('--hp',rectProgress(homeRect,h).toFixed(4));
+ if(manifesto){
+  const r=manifesto.getBoundingClientRect();
+  if(r.bottom>0&&r.top<h)manifesto.style.setProperty('--mp',(reduce?1:clamp((h*.9-r.top)/Math.max(1,r.height*.75))).toFixed(4));
+ }
  if(!reduce){
-  if(isNearViewport(homeRect,h)){
-   // Desktop keeps the original text scale; mobile avoids an extra large composited layer.
-   heroMain.style.transform=mobile?`translate3d(0,${(-hp*64).toFixed(1)}px,0)`:
-     `translate3d(0,${-hp*118}px,0) scale(${1+hp*.14})`;
-   heroMain.style.opacity=String(1-clamp(hp*(mobile?.82:.88)));
-   heroStar.style.transform=mobile?`translate3d(${(hp*64).toFixed(1)}px,${(-hp*52).toFixed(1)}px,0)`:
-     `translate3d(${hp*190}px,${-hp*130}px,0) rotate(${hp*-18}deg) scale(${1+hp*.15})`;
-   heroLower.style.opacity=String(1-hp);
-  }
-  if(isNearViewport(galleryRect,h)){
-   if(mobile){
-    // A lightweight 2D camera move replaces per-frame 3D scaling, Z translation and Y rotation.
-    // Only the visible artworks are animated; transforms remain GPU-compositable.
-    corridor.style.transform=`translate3d(0,${(lerp(28,-18,ep)).toFixed(1)}px,0)`;
-    galleryLight.style.opacity=String(lerp(.32,.74,clamp(ep*2)));
-    galleryPosters.forEach((poster,i)=>{
-     if(i>2)return; // The other two artworks are display:none on small screens.
-     const offset=i-1;
-     poster.style.transform=`translate3d(${(offset*ep*-9).toFixed(1)}px,${(-ep*(12+Math.abs(offset)*8)).toFixed(1)}px,0)`;
-     poster.style.opacity=String(clamp((ep+.12)*5)*(ep>.87?lerp(1,.65,(ep-.87)/.13):1));
-    });
-    galleryOverlay.style.transform=`translate3d(0,${(-ep*28).toFixed(1)}px,0)`;
-   } else {
-    corridor.style.transform=`translate3d(0,${lerp(65,-25,ep)}px,0) scale(${lerp(.8,1.23,ep)})`;
-    galleryLight.style.opacity=String(lerp(.28,.95,clamp(ep*2)));
-    galleryPosters.forEach((poster,i)=>{
-     const offset=i-2;
-     poster.style.transform=`translate3d(${offset*ep*-26}px,${-ep*(20+Math.abs(offset)*15)}px,${(ep-.4)*Math.abs(offset)*-75}px) rotateY(${offset*(1-ep)*9}deg) scale(${1+ep*(i===0?.11:.03)})`;
-     poster.style.opacity=String(clamp((ep+.09)*5)*(ep>.87?lerp(1,.45,(ep-.87)/.13):1));
-    });
-    galleryOverlay.style.transform=`translate3d(0,${-ep*55}px,0)`;
-   }
-   galleryOverlay.style.opacity=String(ep>.74?clamp(1-(ep-.74)*3.6):1);
-   galleryCount.textContent=ep<.36?'01 — 04':ep<.72?'02 — 04':'03 — 04';
-  }
-  if(isNearViewport(worksRect,h)){
-   const inWorks=worksRect.top<h*.85&&worksRect.bottom>h*.15;
-   workSceneForScroll.classList.toggle('work-active',inWorks);
-   if(!mobile){
-    const max=Math.max(0,workTrackForScroll.scrollWidth-workWindowForScroll.clientWidth);
-    workTrackForScroll.style.transform=`translate3d(${-max*wp}px,0,0)`;
-    $('#works-progress-fill').style.width=`${wp*100}%`;
-    let nearest=0,best=Infinity;
-    workCardsForScroll.forEach((work,i)=>{
-     const rect=work.getBoundingClientRect();
-     const distance=(rect.left+rect.width*.5-innerWidth*.5)/Math.max(1,innerWidth);
-     work.style.setProperty('--art-shift-x',`${(-distance*42).toFixed(1)}px`);
-     work.style.setProperty('--art-shift-y',`${(Math.sin((wp+i*.22)*Math.PI)*13).toFixed(1)}px`);
-     if(Math.abs(distance)<best){best=Math.abs(distance);nearest=i}
-    });
-    workCardsForScroll.forEach((work,i)=>work.classList.toggle('is-featured',i===nearest));
-    $('#works-counter').textContent=String(nearest+1).padStart(2,'0')+' / '+String(workCardsForScroll.length).padStart(2,'0');
-    $('#works-current-label').textContent='PROJECT '+String(nearest+1).padStart(2,'0')+' — SELECTED WORKS';
-   }
-  }
   const contactRect=document.getElementById('contact').getBoundingClientRect();
-  if(isNearViewport(contactRect,h)){
+  if(contactRect.top<h*1.1&&contactRect.bottom>0){
    const cp=clamp((h-contactRect.top)/(h+contactRect.height*.4));
    $('#contact-star').style.transform=`translate3d(${-cp*190}px,${cp*85}px,0) rotate(${cp*10}deg)`;
    $('#contact-outline').classList.toggle('fill',cp>.52);
   }
  }
- // On mobile the progress rail is hidden: don't do its per-section layout work every frame.
- if(!mobile){
-  let active='home';
-  for(const id of sectionIds)if(document.getElementById(id).getBoundingClientRect().top<h*.48)active=id;
-  progressLinks.forEach(link=>{link.classList.toggle('active',link.dataset.target===active);link.setAttribute('aria-current',link.dataset.target===active?'location':'false')});
- }
+ let active='home';
+ for(const id of sectionIds){const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<h*.48)active=id}
+ let now=sectionLabels[active];
+ if(active==='works'){for(const room of roomEls){if(room.getBoundingClientRect().top<h*.5){const c=room.querySelector('.work-card');now='Sala '+c.dataset.number+' — '+c.dataset.name}}}
+ if(now!==lastNow&&headerNow){headerNow.textContent=now;lastNow=now}
+ progressLinks.forEach(link=>{const on=link.dataset.target===active;link.classList.toggle('active',on);link.setAttribute('aria-current',on?'location':'false')});
 }
-function requestScroll(){if(!scrollRaf)scrollRaf=requestAnimationFrame(updateScroll)}window.addEventListener('scroll',requestScroll,{passive:true});window.addEventListener('resize',requestScroll,{passive:true});
+function requestScroll(){if(!scrollRaf)scrollRaf=requestAnimationFrame(updateScroll)}
+window.addEventListener('scroll',requestScroll,{passive:true});
+window.addEventListener('resize',()=>{sizeHero();requestScroll()},{passive:true});
 const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target)}},{threshold:.12,rootMargin:'0px 0px -4% 0px'});$$('.reveal').forEach(el=>observer.observe(el));
 
 // Preserve a similar slow speed across screen sizes and font metrics.
 const toolSet=$('#tool-set-primary'),toolTrack=$('#tools-track');
-function sizeToolMarquee(){if(!toolSet||!toolTrack)return;const distance=toolSet.getBoundingClientRect().width;toolTrack.style.setProperty('--toolbox-duration',`${(distance/24).toFixed(2)}s`);}
+function sizeToolMarquee(){if(!toolSet||!toolTrack)return;const distance=toolSet.getBoundingClientRect().width;toolTrack.style.setProperty('--toolbox-duration',`${(distance/40).toFixed(2)}s`);}
 sizeToolMarquee();
 window.addEventListener('resize',sizeToolMarquee,{passive:true});
 if('ResizeObserver' in window)new ResizeObserver(sizeToolMarquee).observe(toolSet);
-if(!reduce && matchMedia('(pointer:fine)').matches){const hs=heroStar;hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();const dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;hs.style.filter=`drop-shadow(${dx*10}px ${dy*10}px 12px #fff3)`});$$('.tool').forEach(el=>el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;el.style.transform=`perspective(700px) rotateX(${-y*11}deg) rotateY(${x*11}deg) translateY(-5px)`}));$$('.tool').forEach(el=>el.addEventListener('pointerleave',()=>el.style.transform=''));}
+
+// Index: the cover follows the pointer, eased so it trails like a held print.
+const indexPreview=$('#index-preview');
+if(indexPreview&&!reduce&&matchMedia('(pointer:fine)').matches){
+ const img=indexPreview.querySelector('img');let tx=0,ty=0,x=0,y=0,running=false;
+ const step=()=>{x+=(tx-x)*.16;y+=(ty-y)*.16;indexPreview.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;if(running&&Math.abs(tx-x)+Math.abs(ty-y)>.5)requestAnimationFrame(step);else running=false};
+ $$('.work-index-row').forEach(row=>{
+  row.addEventListener('pointerenter',e=>{const src=row.dataset.preview;if(!src)return;if(img.getAttribute('src')!==src)img.src=src;if(!indexPreview.classList.contains('show')){x=tx=e.clientX;y=ty=e.clientY;indexPreview.style.transform=`translate3d(${x}px,${y}px,0)`}indexPreview.classList.add('show')});
+  row.addEventListener('pointerleave',()=>indexPreview.classList.remove('show'));
+ });
+ window.addEventListener('pointermove',e=>{if(!indexPreview.classList.contains('show'))return;tx=e.clientX;ty=e.clientY;if(!running){running=true;requestAnimationFrame(step)}},{passive:true});
+}
 // V2.3 Selected Works — pointer depth, staged FLIP opening and full-screen case-study preview.
 const dialog=$('#project-dialog'),label=$('#cursor-label'),workCards=$$('.work-card');
 const display=$('#experience-display'),artHost=$('#experience-art'),closeButton=$('#close-dialog');
@@ -392,40 +355,8 @@ document.addEventListener('keydown',e=>{
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
  }
 });
-// Direct manipulation: desktop visitors can drag the horizontal gallery as well as scroll.
-// Moving left advances to the next project. A real drag never accidentally opens a card.
-const workWindow=$('#work-window');
-let galleryDrag=null,ignoreGalleryClickUntil=0;
-if(!reduce&&matchMedia('(pointer:fine)').matches){
- workWindow.addEventListener('pointerdown',e=>{
-  if(e.button!==0||dialog.classList.contains('open'))return;
-  const section=$('#works'),available=section.offsetHeight-innerHeight;
-  if(available<=0)return;
-  galleryDrag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll:window.scrollY,available,moved:false};
- });
- window.addEventListener('pointermove',e=>{
-  if(!galleryDrag||e.pointerId!==galleryDrag.id)return;
-  const dx=e.clientX-galleryDrag.x;
-  if(!galleryDrag.moved&&Math.abs(dx)>8){galleryDrag.moved=true;$('#works-scene').classList.add('is-dragging');label.classList.remove('show');document.body.style.userSelect='none';}
-  if(!galleryDrag.moved)return;
-  const section=$('#works');
-  const startY=section.getBoundingClientRect().top+window.scrollY;
-  const desired=galleryDrag.scroll-dx*(galleryDrag.available/Math.max(200,innerWidth*.85));
-  window.scrollTo({top:Math.max(startY,Math.min(startY+galleryDrag.available,desired)),behavior:'instant'});
- },{passive:true});
- const finishDrag=e=>{
-  if(!galleryDrag||e.pointerId!==galleryDrag.id)return;
-  if(galleryDrag.moved){ignoreGalleryClickUntil=performance.now()+250;$('#works-scene').classList.remove('is-dragging');document.body.style.userSelect='';}
-  galleryDrag=null;
- };
- window.addEventListener('pointerup',finishDrag);window.addEventListener('pointercancel',finishDrag);
- workWindow.addEventListener('click',e=>{if(performance.now()<ignoreGalleryClickUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
-}
-// Mobile uses ordinary vertical navigation; entrance reveals retain the same card order.
-if('IntersectionObserver' in window){
- const mobileObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('mobile-inview');mobileObserver.unobserve(e.target)}}),{threshold:.12});
- workCards.forEach(card=>mobileObserver.observe(card));
-}else workCards.forEach(card=>card.classList.add('mobile-inview'));
+// Rooms: the explicit call to action opens the same staged case study as the plate.
+document.querySelectorAll('[data-open-project]').forEach(btn=>btn.addEventListener('click',()=>{const i=Number(btn.dataset.openProject);openProject(i,workCards[i])}));
 $('#contact-link').addEventListener('click',e=>{if(e.currentTarget.dataset.contactReady!=='true'){e.preventDefault();alert('El correo de AS Design Studio todavía no fue proporcionado. Podrás contactarla desde aquí cuando esté configurado.');}});
 if(reduce){loader.classList.add('dismissed');document.body.classList.remove('is-loading');hero.classList.add('is-visible');heroStar.classList.add('show');header.classList.add('shown');rail.classList.add('shown');}else startIntro();requestScroll();
 }
